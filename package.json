@@ -8,6 +8,7 @@
     "dev:api": "node --watch --import tsx src/server/index.ts",
     "dev:web": "vite --host 0.0.0.0",
     "worker": "node --import tsx src/server/worker.ts",
+    "start:all": "concurrently -k \"node --import tsx src/server/index.ts\" \"node --import tsx src/server/worker.ts\"",
     "build": "vite build && tsc --noEmit",
     "start": "node --import tsx src/server/index.ts",
     "test": "node --import tsx --test tests/*.test.ts",

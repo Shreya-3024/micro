@@ -16,7 +16,7 @@ This is an original implementation of the supplied hiring challenge, not a copy 
 4. Edit .env. The local Docker database URL is prefilled. Generate a secret with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` and replace JWT_SECRET. Get your own Gemini key from https://aistudio.google.com/apikey and set GEMINI_API_KEY. The AI worker makes real API calls; no key means AI jobs fail clearly. Configure GEMINI_MODEL to a model available in your account.
 5. Run `npm run dev`. This starts the API on :3001, Vite on :5173 and the async worker. Database tables are created automatically on startup. Open http://localhost:5173.
 6. Register, create a board and add several sticky notes; double-click text to edit. Open a second incognito window, register another user, generate an editor invite from Share and open it in that window. Check live synchronization.
-7. Run `npm run build` and `npm test`. For a production-like local run use `npm start` (serves dist on :3001) and `npm run worker` in a separate terminal.
+7. Run `npm run build` and `npm test`. For a production-like local run use `npm start` (API serves dist on :3001) and `npm run worker` in a separate terminal. For a single-service demo deployment, `npm run start:all` runs the API and worker together.
 
 Docker is optional: use an existing PostgreSQL instance and set DATABASE_URL. Docker Compose starts only PostgreSQL. Do not use the example local database password in production.
 
@@ -76,16 +76,18 @@ The live test creates test data; do not run on the production board. Node WebSoc
 
 Optional browser smoke: install `npm install --no-save --package-lock=false playwright-core`. Set MIRRO_TEST_URL to the running API, CHROMIUM_PATH to an installed Chrome/Chromium binary, and run `node tests/browser-smoke.mjs`. See TEST_REPORT.md.
 
-## Deployment — one public API+frontend service, separate worker, PostgreSQL
-This deployment intentionally serves the built frontend through Express. It avoids cross-origin/WSS routing complexity and gives the evaluator one URL for the exact /api routes.
-1. In GitHub, create a **new public repository** (created after brief unlock), no initial README if pushing existing files.
-2. In local terminal: `git init`, `git add .`, `git commit -m "Initial Mirro implementation"`, `git branch -M main`, `git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git`, `git push -u origin main`. Verify .env is ignored using `git status --ignored`. If a secret ever enters Git history, rotate it.
-3. In Railway, create project, add PostgreSQL, then deploy this GitHub repo as an API service using Dockerfile. Add DATABASE_URL referencing PostgreSQL's private connection URL, JWT_SECRET (strong random), ENABLE_EVAL_ENDPOINTS=true. Railway supplies PORT. Generate a public domain. Keep one API replica.
-4. Add another service from the same repo as the worker. Override the start command to `npm run worker`, remove HTTP healthcheck configuration for the worker (it listens for jobs, not HTTP), do not generate a public domain. Set DATABASE_URL, GEMINI_API_KEY and GEMINI_MODEL. If Railway reads railway.json for both services, set worker configuration via a distinct config path `/railway-worker.json`.
-5. Check API /api/health, register in an incognito browser, test share links, live edits, all AI tools and evaluator API in the deployed origin. Keep services running until 31 January 2027; check hosting billing and API quota.
-6. Submit the public GitHub URL and public domain only after live checks. No hosting account or public deployment is included in this ZIP.
+## Free demo deployment — Render + Neon
+This option uses one Render web service for the API, WebSockets, built frontend and AI worker, with Neon for PostgreSQL. Free services can sleep while idle; this is suitable for a portfolio/demo, not an always-on production service. Render free Postgres expires after 30 days, so use the Neon free database instead.
 
-Alternative: a Docker host with PostgreSQL, web/API container and separate worker container built from the same Dockerfile. Use TLS on the public domain and route WebSocket upgrades.
+1. Push this repository to GitHub and confirm `.env` is ignored and absent from the repository. Never commit API keys or JWT secrets.
+2. Create a free PostgreSQL project at [Neon](https://neon.com/). Copy its pooled connection string from the Neon dashboard; keep it private.
+3. In [Render](https://render.com/), create a **Web Service** from the GitHub repository and select the **Free** instance. Use the repository Dockerfile to build; set the service's start command to `npm run start:all`. The API serves the built frontend and WebSockets on Render's assigned `PORT`; the same service runs the queued-job worker.
+4. Add these Render environment variables: `DATABASE_URL` (Neon connection string), `JWT_SECRET` (generate a new random secret), `ENABLE_EVAL_ENDPOINTS=true` (for evaluator access), `GEMINI_API_KEY` (your private key), and `GEMINI_MODEL=gemini-3.5-flash-lite`. Do not configure an additional worker service on the free plan.
+5. Deploy and open the Render service's public URL. Verify `/api/health`, register an account, create a board, then test sharing, WebSockets and all three AI tools. A sleeping free service may take about a minute to wake after inactivity.
+6. Monitor Render and Neon free-tier quotas. Free services can restart or sleep, and Neon free compute scales to zero. Do not use this setup for data that needs production-grade uptime or backups.
+
+## Railway deployment (paid/eligible plan)
+For always-on services, the existing Railway topology serves the built frontend/API from one service and runs the AI worker in a second service. Add PostgreSQL, set `DATABASE_URL`, `JWT_SECRET`, `ENABLE_EVAL_ENDPOINTS=true` on the API service, and `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` on the worker service. Use `railway.json` for the API and `railway-worker.json` for the worker. Keep the API at one replica.
 
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). AI use: [AI_USAGE.md](AI_USAGE.md). Test evidence: [TEST_REPORT.md](TEST_REPORT.md).
 
