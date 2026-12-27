@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mirro
+      POSTGRES_PASSWORD: mirro
+      POSTGRES_DB: mirro
+    ports:
+      - "5433:5432"
+    volumes:
+      - mirro_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mirro"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  mirro_pg:

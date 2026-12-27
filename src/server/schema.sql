@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS users(id uuid PRIMARY KEY, name text NOT NULL, email text UNIQUE NOT NULL, password text NOT NULL);
+CREATE TABLE IF NOT EXISTS workspaces(id uuid PRIMARY KEY,name text NOT NULL,owner_id uuid NOT NULL REFERENCES users(id));
+CREATE TABLE IF NOT EXISTS workspace_members(workspace_id uuid REFERENCES workspaces(id) ON DELETE CASCADE,user_id uuid REFERENCES users(id), PRIMARY KEY(workspace_id,user_id));
+CREATE TABLE IF NOT EXISTS boards(id uuid PRIMARY KEY, workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,name text NOT NULL,created_at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS board_members(board_id uuid REFERENCES boards(id) ON DELETE CASCADE,user_id uuid REFERENCES users(id),role text NOT NULL CHECK(role IN ('owner','editor','commenter','viewer')),PRIMARY KEY(board_id,user_id));
+CREATE TABLE IF NOT EXISTS share_links(code uuid PRIMARY KEY,board_id uuid REFERENCES boards(id) ON DELETE CASCADE,role text NOT NULL CHECK(role IN ('editor','commenter','viewer')),expires_at timestamptz DEFAULT now()+interval '7 days');
+CREATE TABLE IF NOT EXISTS board_snapshots(board_id uuid PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE,data bytea NOT NULL,through_seq bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS board_updates(seq bigserial PRIMARY KEY,board_id uuid REFERENCES boards(id) ON DELETE CASCADE,data bytea NOT NULL,created_at timestamptz DEFAULT now());
+CREATE INDEX IF NOT EXISTS updates_board_seq ON board_updates(board_id,seq);
+CREATE TABLE IF NOT EXISTS board_versions(id uuid PRIMARY KEY,board_id uuid REFERENCES boards(id) ON DELETE CASCADE,label text NOT NULL,data bytea NOT NULL,created_at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS comments(id uuid PRIMARY KEY,board_id uuid REFERENCES boards(id) ON DELETE CASCADE,object_id text NOT NULL,user_id uuid REFERENCES users(id),parent_id uuid REFERENCES comments(id),body text NOT NULL,created_at timestamptz DEFAULT now());
+CREATE INDEX IF NOT EXISTS comments_board ON comments(board_id,object_id);
+CREATE TABLE IF NOT EXISTS notifications(id uuid PRIMARY KEY,user_id uuid REFERENCES users(id),board_id uuid REFERENCES boards(id) ON DELETE CASCADE,object_id text,body text NOT NULL,read boolean DEFAULT false,created_at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS ai_jobs(id uuid PRIMARY KEY, board_id uuid REFERENCES boards(id) ON DELETE CASCADE, user_id uuid REFERENCES users(id),kind text NOT NULL,input jsonb NOT NULL,status text DEFAULT 'queued',result jsonb,error text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
+CREATE INDEX IF NOT EXISTS jobs_status ON ai_jobs(status,created_at);
